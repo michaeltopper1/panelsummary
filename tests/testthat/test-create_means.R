@@ -86,3 +86,32 @@ test_that("make certain means are computed with one component", {
                  get_means_fixest(fmt = 3), list(c( "Model 1" = sprintf("%.3f", mean(mtcars$mpg))) ))
 })
 
+test_that("change_to_lists, check_class_fixest, and get_means_fixest handle fixest_multi (csw0)", {
+  skip_on_cran()
+  multi_1 <- mtcars |> fixest::feols(mpg ~ cyl | csw0(gear, carb), nthreads = 1)
+  ols_1 <- mtcars |> fixest::feols(mpg ~ cyl, nthreads = 1)
+
+  expect_equal(
+    list(multi_1) |> change_to_lists() |> check_class_fixest(),
+    TRUE
+  )
+  expect_equal(
+    list(list(multi_1, ols_1)) |> change_to_lists() |> check_class_fixest(),
+    TRUE
+  )
+  expect_equal(
+    list(multi_1, lm(mpg ~ cyl, data = mtcars)) |> change_to_lists() |> check_class_fixest(),
+    FALSE
+  )
+
+  expected_means <- sapply(as.list(multi_1), function(m) {
+    sprintf("%.3f", mean(mtcars$mpg[fixest::obs(m)]))
+  })
+  names(expected_means) <- paste("Model", seq_along(expected_means))
+
+  expect_equal(
+    list(multi_1) |> get_means_fixest(fmt = 3),
+    list(expected_means)
+  )
+})
+

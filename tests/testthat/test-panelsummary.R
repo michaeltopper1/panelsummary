@@ -114,3 +114,18 @@ test_that("panelsummary actually produces an output with labels when panel_label
                             coef_map = c("cyl" = "Cylinder"),
                             collapse_fe = F, stars = T), regexp = NA)
 })
+
+test_that("panelsummary includes mean of dependent variable with fixest_multi (csw0)", {
+  skip_on_cran()
+  multi_mpg <- mtcars |> fixest::feols(mpg ~ cyl | csw0(gear, carb), nthreads = 1)
+  multi_disp <- mtcars |> fixest::feols(disp ~ cyl | csw0(gear, carb), nthreads = 1)
+
+  tbl <- panelsummary(multi_mpg, multi_disp, mean_dependent = TRUE, format = "pipe")
+  tbl_text <- paste(as.character(tbl), collapse = "\n")
+
+  expect_match(tbl_text, "Mean of Dependent Variable")
+  expect_match(tbl_text, sprintf("%.3f", mean(mtcars$mpg[fixest::obs(multi_mpg[[1]])])))
+  expect_match(tbl_text, sprintf("%.3f", mean(mtcars$mpg[fixest::obs(multi_mpg[[3]])])))
+  expect_match(tbl_text, sprintf("%.3f", mean(mtcars$disp[fixest::obs(multi_disp[[1]])])))
+  expect_match(tbl_text, sprintf("%.3f", mean(mtcars$disp[fixest::obs(multi_disp[[3]])])))
+})

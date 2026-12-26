@@ -13,8 +13,17 @@
 
 change_to_lists <- function(models){
   for (i in seq_along(models)){
-    if (!is(models[[i]],"list")) {
+    if (inherits(models[[i]], "fixest_multi")) {
+      models[[i]] <- as.list(models[[i]])
+    } else if (!is(models[[i]], "list")) {
       models[[i]] <- list(models[[i]])
+    } else {
+      models[[i]] <- unlist(
+        lapply(models[[i]], function(el) {
+          if (inherits(el, "fixest_multi")) as.list(el) else list(el)
+        }),
+        recursive = FALSE
+      )
     }
   }
   return(models)
@@ -35,11 +44,10 @@ change_to_lists <- function(models){
 
 check_class_fixest <- function(models) {
   unique_classes <- lapply(models, function(x) sapply(x, function(y) y |> class())) |> unlist() |> unique()
-  if (length(unique_classes) >1) {
+  if (length(unique_classes) == 0) {
     return(FALSE)
-  } else if (unique_classes == "fixest") {
-    return(TRUE)
   }
+  all(unique_classes %in% c("fixest", "fixest_multi"))
 }
 
 
@@ -85,9 +93,18 @@ get_means_fixest <- function(models, fmt){
 #' @returns A data.frame with the attached means.
 #'
 connect_means <- function(panel_df, means) {
+  if (is.null(means)) {
+    return(panel_df)
+  }
   for (i in seq_along(panel_df)){
-    panel_df[[i]] <- panel_df[[i]] |>
-      dplyr::bind_rows(means[[i]])
+    if (!is.null(means[[i]])) {
+      model_cols <- setdiff(colnames(panel_df[[i]]), c("part", "term", "statistic"))
+      if (length(means[[i]]) == length(model_cols)) {
+        names(means[[i]]) <- model_cols
+      }
+      panel_df[[i]] <- panel_df[[i]] |>
+        dplyr::bind_rows(means[[i]])
+    }
   }
   panel_df <- lapply(panel_df, function(x) x|>
                        dplyr::mutate(term = ifelse(is.na(term), "mean", term),
